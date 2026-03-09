@@ -16,6 +16,7 @@ import {
   Calendar,
   Phone,
   Home,
+  Plug,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 
@@ -108,6 +109,12 @@ export default function Sidebar({
           active={currentPage === "search"}
           onClick={() => onNavigate("search")}
           shortcut="⌘S"
+        />
+        <NavItem
+          icon={<Plug className="w-4 h-4" />}
+          label="Integrations"
+          active={currentPage === "integrations"}
+          onClick={() => onNavigate("integrations")}
         />
       </div>
 

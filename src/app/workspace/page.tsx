@@ -12,6 +12,7 @@ import AgentsPage from "@/components/agents-page";
 import AISessionsPage from "@/components/ai-sessions-page";
 import SearchPage from "@/components/search-page";
 import MembersPage from "@/components/members-page";
+import IntegrationsPage from "@/components/integrations-page";
 import { Hash, Lock, Users, Bot, ChevronDown, Phone, Video, Search, Settings } from "lucide-react";
 
 interface Workspace {
@@ -228,6 +229,10 @@ export default function WorkspacePage() {
 
           {currentPage === "members" && (
             <MembersPage workspaceId={workspace.id} />
+          )}
+
+          {currentPage === "integrations" && (
+            <IntegrationsPage workspaceId={workspace.id} />
           )}
 
           {currentPage === "channel" && currentChannel && (
