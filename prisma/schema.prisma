@@ -1,0 +1,268 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  avatar    String?
+  role      String   @default("member")
+  status    String   @default("online")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workspaces    WorkspaceMember[]
+  messages      Message[]
+  reactions     Reaction[]
+  sessions      Session[]
+  accounts      Account[]
+  aiSessionParts AISessionParticipant[]
+  notifications Notification[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Workspace {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  icon        String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members      WorkspaceMember[]
+  channels     Channel[]
+  agents       Agent[]
+  aiSessions   AISession[]
+  integrations Integration[]
+}
+
+model WorkspaceMember {
+  id          String   @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        String   @default("member")
+  joinedAt    DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+}
+
+model Channel {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  type        String   @default("public")
+  icon        String?
+  workspaceId String
+  parentId    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  parent      Channel?        @relation("SubChannels", fields: [parentId], references: [id])
+  subChannels Channel[]       @relation("SubChannels")
+  messages    Message[]
+  members     ChannelMember[]
+  agents      AgentChannel[]
+}
+
+model ChannelMember {
+  id        String   @id @default(cuid())
+  channelId String
+  userId    String
+  role      String   @default("member")
+  joinedAt  DateTime @default(now())
+  muted     Boolean  @default(false)
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, userId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  content   String
+  type      String   @default("text")
+  userId    String?
+  agentId   String?
+  channelId String
+  threadId  String?
+  metadata  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deleted   Boolean  @default(false)
+
+  user      User?            @relation(fields: [userId], references: [id])
+  agent     Agent?           @relation(fields: [agentId], references: [id])
+  channel   Channel          @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  parent    Message?         @relation("ThreadMessages", fields: [threadId], references: [id])
+  replies   Message[]        @relation("ThreadMessages")
+  reactions Reaction[]
+  files     FileAttachment[]
+}
+
+model Reaction {
+  id        String   @id @default(cuid())
+  emoji     String
+  userId    String
+  messageId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, messageId, emoji])
+}
+
+model FileAttachment {
+  id        String   @id @default(cuid())
+  name      String
+  url       String
+  type      String
+  size      Int
+  messageId String
+  createdAt DateTime @default(now())
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+}
+
+model Agent {
+  id           String   @id @default(cuid())
+  name         String
+  description  String?
+  avatar       String?
+  color        String   @default("#3B82F6")
+  role         String?
+  systemPrompt String?
+  model        String   @default("claude-sonnet-4-5-20250929")
+  active       Boolean  @default(true)
+  autoScan     Boolean  @default(false)
+  workspaceId  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workspace    Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channels     AgentChannel[]
+  messages     Message[]
+  integrations AgentIntegration[]
+  aiSessions   AISession[]
+}
+
+model AgentChannel {
+  id        String @id @default(cuid())
+  agentId   String
+  channelId String
+
+  agent   Agent   @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, channelId])
+}
+
+model AgentIntegration {
+  id            String @id @default(cuid())
+  agentId       String
+  integrationId String
+
+  agent       Agent       @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, integrationId])
+}
+
+model Integration {
+  id          String   @id @default(cuid())
+  name        String
+  type        String
+  icon        String?
+  config      String?
+  workspaceId String
+  connected   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  agents    AgentIntegration[]
+}
+
+model AISession {
+  id          String   @id @default(cuid())
+  title       String
+  status      String   @default("in_progress")
+  agentId     String
+  workspaceId String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  agent        Agent                  @relation(fields: [agentId], references: [id])
+  workspace    Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  participants AISessionParticipant[]
+  messages     AISessionMessage[]
+}
+
+model AISessionParticipant {
+  id        String   @id @default(cuid())
+  sessionId String
+  userId    String
+  joinedAt  DateTime @default(now())
+
+  session AISession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId])
+}
+
+model AISessionMessage {
+  id        String   @id @default(cuid())
+  content   String
+  role      String
+  sessionId String
+  userId    String?
+  createdAt DateTime @default(now())
+
+  session AISession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  type      String
+  title     String
+  body      String?
+  read      Boolean  @default(false)
+  userId    String
+  metadata  String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
